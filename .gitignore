@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 虚拟环境
+.venv*/
+venv/
+.conda/
+
+# 编辑器和系统文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# 服务器连接配置，含密码，不能提交
+sftp.json
+
+# 数据集放在服务器上，不进仓库
+# 注意：datasets/ 是代码包，不能忽略
+EventData/
+davis_event/
+
+# 训练和推理的输出
+# train.py 写到 logs/（含 tensorboard 和 checkpoint），inference.py 写到 results/
+logs/
+log/
+runs/
+results/
+checkpoint/
+checkpoints/
+pretrained/
+outputs/
+wandb/
+*.pth
+*.pt
+*.ckpt
+*.log
+
+# 大文件
+*.pdf
+*.zip
+*.tar
+*.tar.gz
+*.npy
+*.npz
+*.h5
+*.hdf5
