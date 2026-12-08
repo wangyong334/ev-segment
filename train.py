@@ -33,7 +33,16 @@ def parse_args():
 
     parser.add_argument('--exp_name', default='ecos', help='exp name')
     parser.add_argument('--log_dir', default='logs/', help='log_dir file')
-    parser.add_argument('--gpu', type=str, default='8', help='gpu id')
+    parser.add_argument('--gpu', type=str, default=None,
+                        help='gpu id; leave unset to keep CUDA_VISIBLE_DEVICES from the environment (e.g. gpupool)')
+    parser.add_argument('--data_root', default=None, help='override cfg.DATA.ROOT')
+    parser.add_argument('--iters', type=int, default=None, help='override cfg.TRAIN.ITER, e.g. for a short smoke test')
+    parser.add_argument('--save_every', type=int, default=None, help='override cfg.TRAIN.SKIP_SAVE')
+    # The released weights (ECOS_EOS_best.pth, ECOS_DAVIS_best.pth) have lr = 1.3564374755661713e-4 at iter 40000, which is exactly
+    # LR_Manage's own defaults (max_itr=100000, min_lr=1e-5) at iter 40000. The released code passes max_itr=ITER, min_lr=LR/10.
+    parser.add_argument('--lr_max_itr', type=int, default=None,
+                        help='length of the warm-up + poly LR schedule (default cfg.TRAIN.ITER); training still stops at cfg.TRAIN.ITER')
+    parser.add_argument('--min_lr', type=float, default=None, help='LR floor of the schedule (default cfg.TRAIN.LR / 10)')
 
     return parser.parse_args()
 
@@ -109,7 +118,12 @@ def train(args, model, train_dataloader, optimizer, device, summary_writer, star
 
     cfg.TRAIN.EPOCH = cfg.TRAIN.ITER // len(train_dataloader) + 1
 
-    lr_manage = LR_Manage(base_lr=cfg.TRAIN.LR, max_itr=max_itr, min_lr=cfg.TRAIN.LR / 10)
+    lr_max_itr = args.lr_max_itr or max_itr
+    min_lr = args.min_lr if args.min_lr is not None else cfg.TRAIN.LR / 10
+    assert lr_max_itr >= max_itr, 'past lr_max_itr the poly schedule takes a negative base to a fractional power'
+    lr_manage = LR_Manage(base_lr=cfg.TRAIN.LR, max_itr=lr_max_itr, min_lr=min_lr)
+    logger.info('LR schedule: base {} -> min {}, warm-up {} iters, poly(0.9) over {} iters; training stops at {} iters'.format(
+        cfg.TRAIN.LR, min_lr, int(lr_manage.warm_up_steps), lr_max_itr, max_itr))
     lossfn = Loss()
     lr = 0
     logger.info(max_itr)
@@ -174,9 +188,22 @@ def train(args, model, train_dataloader, optimizer, device, summary_writer, star
                         }, model_path)
                     logger.info("Backup model at: {}".format(model_path))
 
+                # stop at max_itr: past it the poly LR schedule takes a negative base to a fractional power
+                if log_iter[phase] >= max_itr:
+                    break
+        if log_iter['train'] >= max_itr:
+            logger.info('Reached {} iterations, stop training.'.format(max_itr))
+            break
+
 
 if __name__ == "__main__":
     args = parse_args()
+    if args.data_root:
+        cfg.DATA.ROOT = args.data_root
+    if args.iters:
+        cfg.TRAIN.ITER = args.iters
+    if args.save_every:
+        cfg.TRAIN.SKIP_SAVE = args.save_every
 
     # Set seed
     setup_seed(args.seed)
@@ -225,6 +252,7 @@ if __name__ == "__main__":
     logger.info('Arguments: {}'.format(args))
     logger.info('Experiment: {}'.format(args.exp_name))
 
-    os.environ['CUDA_VISIBLE_DEVICES'] = args.gpu
+    if args.gpu is not None:
+        os.environ['CUDA_VISIBLE_DEVICES'] = args.gpu
 
     main()

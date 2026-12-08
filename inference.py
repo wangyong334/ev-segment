@@ -24,20 +24,24 @@ def parse_args():
                         type=str,
                         help='checkpoint to test the network')
     parser.add_argument('--results', default='results', type=str, help='result directory')
-    parser.add_argument('--gpu', default='8', type=str, help='set gpu id to test the network')
+    parser.add_argument('--gpu', default=None, type=str,
+                        help='gpu id; leave unset to keep CUDA_VISIBLE_DEVICES from the environment (e.g. gpupool)')
+    parser.add_argument('--data_root', default=None, help='override cfg.DATA.ROOT')
+    parser.add_argument('--imset', default='event_test.txt', help='sequence list under the data root')
 
     return parser.parse_args()
 
 
 def main(args):
     # Use CUDA
-    os.environ['CUDA_VISIBLE_DEVICES'] = args.gpu
+    if args.gpu is not None:
+        os.environ['CUDA_VISIBLE_DEVICES'] = args.gpu
     cuda = torch.cuda.is_available()
     device = torch.device("cuda" if cuda else "cpu")
     # Data
     print('==> Preparing dataset')
 
-    testset = build_dataset(cfg, 'val', imset='event_test.txt')
+    testset = build_dataset(cfg, 'val', imset=args.imset)
     testloader = data.DataLoader(testset, batch_size=1, shuffle=False, num_workers=4, collate_fn=multibatch_collate_fn)
 
     # Model
@@ -154,6 +158,8 @@ def test(testloader, model, device, warmup_clip=1):
 
 if __name__ == '__main__':
     args = parse_args()
+    if args.data_root:
+        cfg.DATA.ROOT = args.data_root
 
     data_name = cfg.DATA.VAL.DATASET_NAME
     print('==> Test dataset: {}'.format(cfg.DATA.VAL.DATASET_NAME))

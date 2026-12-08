@@ -35,6 +35,8 @@ davis_event/
 logs/
 log/
 runs/
+run/
+exps/
 results/
 checkpoint/
 checkpoints/
